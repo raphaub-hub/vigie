@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Vigie</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{
+  --bg:#0f1115; --panel:#161920; --line:#262a33; --muted:#9aa1ae; --text:#e8eaee; --dim:#626877;
+  --credit:#2bb5b0; --riskoff:#e5484d; --capitulation:#a56be0; --bottom:#f08a3e; --thrust:#30a46c; --confirmation:#3e9bff;
+  --bull:#30a46c; --cautious:#9bd16b; --risk:#f5a524; --bear:#e5484d; --panic:#ff6fae; --putcall:#e3c34a; --dd:#7cf2c8; --early:#ff8f5a;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+@media (min-width:760px){ html,body{font-size:16px} }
+header{position:sticky;top:0;z-index:5;background:rgba(15,17,21,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:8px 14px 0;padding-top:max(8px,env(safe-area-inset-top))}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1280px;margin:0 auto}
+h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.3px}
+.pill{border-radius:999px;padding:3px 12px;font-weight:650;font-size:14px;color:#0f1115}
+.meta{color:var(--muted);font-size:13px}
+.grow{flex:1}
+nav.tabs{display:flex;gap:2px;max-width:1280px;margin:6px auto 0}
+nav.tabs button{background:transparent;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+nav.tabs button.on{color:var(--text);border-color:var(--text)}
+nav.tabs a.side{margin-left:auto;color:var(--muted);padding:8px 6px 8px 14px;font-weight:600;text-decoration:none;border-bottom:3px solid transparent}
+nav.tabs a.side:hover{color:var(--text)}
+.alert{background:#3a2a10;color:#f5c26b;border:1px solid #5c4318;border-radius:8px;padding:8px 12px;font-size:13px;margin:8px auto 0;max-width:1280px;display:none}
+main{max-width:1280px;margin:0 auto;padding:10px 12px 48px}
+.home{display:flex;flex-direction:column}
+.side,.mainc{display:contents}
+#regCard{order:1} .chartcard{order:2} #watch{order:3} #recent{order:4}
+@media (min-width:960px){ .home{display:grid;grid-template-columns:minmax(330px,400px) 1fr;gap:12px;align-items:start} .side,.mainc{display:block} }
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 12px}
+.card h2{font-size:16px;margin:0 0 8px;font-weight:650}
+.ctitle{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.big{font-size:28px;font-weight:750;line-height:1.15}
+.why{margin:8px 0 0;line-height:1.55}
+.small{font-size:13px;color:var(--muted)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.kv span:first-child{color:var(--muted)}
+/* liste « à surveiller » */
+.w{display:grid;grid-template-columns:26px 1fr auto;gap:2px 10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.w:first-of-type{border-top:0}
+.w .nm{font-weight:600}
+.w .val{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.w .sub{grid-column:2/4;font-size:12.5px;color:var(--muted)}
+.w .meter{grid-column:2/4;height:6px;border-radius:3px;background:#2a2f3a;position:relative;margin-top:3px}
+.w .meter i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.w .meter b{position:absolute;top:-3px;bottom:-3px;width:2px;background:#cfd3da}
+.tag{display:inline-flex;justify-content:center;align-items:center;width:22px;height:22px;border-radius:6px;font-size:12px;font-weight:800;color:#0f1115}
+/* graphique */
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--muted);padding:7px 12px;font:inherit;font-size:13.5px;cursor:pointer}
+.seg button.on{background:#262b36;color:var(--text)}
+details.opts{font-size:13.5px;color:var(--muted);position:relative}
+details.opts summary{cursor:pointer;list-style:none;border:1px solid var(--line);border-radius:9px;padding:6px 12px}
+details.opts summary::-webkit-details-marker{display:none}
+details.opts[open] summary{background:#262b36;color:var(--text)}
+details.opts .box{position:absolute;right:0;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:260px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+@media (max-width:560px){ details.opts .box{right:auto;left:0} }
+label.tog{display:flex;align-items:center;gap:8px;cursor:pointer}
+label.tog input{width:18px;height:18px}
+.chartcard{padding:12px 10px 10px}
+#chartWrap{position:relative;touch-action:pan-y}
+canvas#chart{display:block;width:100%}
+#tip{position:absolute;pointer-events:none;background:rgba(22,25,32,.96);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px;display:none;min-width:170px;z-index:3}
+#tip .k{display:flex;justify-content:space-between;gap:12px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin-top:8px;padding:0 4px}
+.legend span{white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+/* tableaux */
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:13px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.ok{color:#7fd1a0} td.manqué{color:#ff8b8f} td.na{color:var(--dim)}
+.best{color:#7fd1a0;font-weight:650}
+/* page Détails */
+details.sec{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:0 0 12px}
+details.sec>summary{cursor:pointer;list-style:none;padding:14px 16px;font-weight:650;font-size:16px;display:flex;justify-content:space-between}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::after{content:"＋";color:var(--muted)}
+details.sec[open]>summary::after{content:"－"}
+details.sec>.in{padding:0 16px 14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer}
+.chips button.on{color:#0f1115;font-weight:650}
+.comp{display:grid;grid-template-columns:14px 1fr auto;gap:2px 10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.dot{width:11px;height:11px;border-radius:50%;margin-top:5px;background:#333a46}
+.cname{font-weight:600}
+.rule{grid-column:2/4;color:var(--muted);font-size:13px}
+.note{grid-column:2/4;color:var(--dim);font-size:12.5px;font-style:italic}
+.strip{grid-column:2/4;height:8px;width:100%;margin-top:4px}
+.chip{font-size:11.5px;border-radius:6px;padding:1px 7px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.chip.publié{color:#7fd1a0;border-color:#24533a}
+.chip.partiel{color:#f5c26b;border-color:#5c4318}
+.chip.approximation{color:#c9a0f5;border-color:#4b2d6e}
+.chip.manquant{color:#ff8b8f;border-color:#6b2427}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 18px}
+.sub3{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.sub3 h3{font-size:15px;margin:0 0 6px}
+#loading{padding:40px 12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Vigie</h1><span id="regime" class="pill">…</span><span id="since" class="meta"></span>
+    <span class="grow"></span><span id="asof" class="meta"></span>
+  </div>
+  <nav class="tabs" id="tabs"><button data-v="home" class="on">Aujourd'hui</button><button data-v="more">Détails</button><a class="side" href="fc.html">Conditions financières →</a></nav>
+</header>
+<div id="stale" class="alert"></div>
+<main>
+  <div id="loading">Chargement…</div>
+  <div id="v-home" class="home">
+    <div class="side"><div id="regCard"></div><div id="watch"></div></div>
+    <div class="mainc">
+      <div class="card chartcard">
+        <div class="controls">
+          <div class="seg" id="range"><button data-r="1">1 an</button><button data-r="5" class="on">5 ans</button><button data-r="0">Tout</button></div>
+          <div class="seg" id="regsel" title="Régime qui colore la courbe"><button data-g="plus" class="on">Vigie+</button><button data-g="model">Modèle</button></div>
+          <details class="opts"><summary>Options</summary><div class="box">
+            <label class="tog"><input type="checkbox" id="grad" checked> Ligne en dégradé (pression baissière)</label>
+            <label class="tog"><input type="checkbox" id="panels" checked> Comptages sous la courbe</label>
+            <label class="tog"><input type="checkbox" id="refs"> Dates de référence (◆)</label>
+            <label class="tog"><input type="checkbox" id="extra"> Signaux Peur des options (O)</label>
+            <label class="tog"><input type="checkbox" id="legacy"> Bottom, variante 2022</label>
+            <label class="tog"><input type="checkbox" id="st"> Risk-Off, version d'origine</label>
+            <label class="tog"><input type="checkbox" id="rb"> Risk-Off secondaire (2021)</label>
+          </div></details>
+        </div>
+        <div id="chartWrap"><canvas id="chart"></canvas><div id="tip"></div></div>
+        <div class="legend" id="legend"></div>
+        <p class="small" style="margin:6px 4px 0">Zoom : pincer à deux doigts, ou glisser le doigt sur la barre des dates (double-clic pour revenir).</p>
+      </div>
+      <div id="recent"></div>
+    </div>
+  </div>
+  <div id="v-more" hidden>
+    <details class="sec" id="secComp" open><summary>Composants des signaux</summary><div class="in" id="comp"></div></details>
+    <details class="sec"><summary>Indicateurs complémentaires</summary><div class="in" id="aux"></div></details>
+    <details class="sec"><summary>Performances historiques</summary><div class="in" id="perf"></div></details>
+    <details class="sec"><summary>Comment ça marche</summary><div class="in" id="about"></div></details>
+    <details class="sec"><summary>Validation</summary><div class="in" id="valid"></div></details>
+  </div>
+</main>
+<script>
+"use strict";
+const BUILD = "20261219-0130";
+const COLORS = {credit:"--credit", fci:"--risk", riskoff:"--riskoff", riskoff_b:"--riskoff", capitulation:"--capitulation", bottom:"--bottom",
+                thrust:"--thrust", confirmation:"--confirmation", panic:"--panic", putcall:"--putcall", ddbottom:"--dd", early:"--early"};
+const REG = {0:["Baissier","--bear"],1:["Risk-off","--risk"],2:["Haussier prudent","--cautious"],3:["Haussier","--bull"]};
+const LETTER = {riskoff:"R", riskoff_b:"R", capitulation:"K", bottom:"B", thrust:"T", confirmation:"C", panic:"P", putcall:"O", credit:"◆", ddbottom:"D", early:"A"};
+const NAMES = {riskoff:"Risk-Off", riskoff_b:"Risk-Off secondaire", capitulation:"Capitulation", bottom:"Bottom", thrust:"Thrust",
+               confirmation:"Confirmation", panic:"Alerte panique", putcall:"Peur des options", credit:"Credit Reclaim", ddbottom:"Double creux", early:"Alerte précoce"};
+const PANELS = ["riskoff","panic","capitulation","bottom","thrust","confirmation"];
+const BEARISH = new Set(["riskoff","riskoff_b","panic","early"]);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const S = {data:null, grad:true, years:5, refs:false, panels:true, legacy:false, rb:false, st:false, extra:false, reg:"plus", sel:"riskoff", hover:null, view:null};
+const PSTOPS = [[0,[48,164,108]],[25,[155,209,107]],[55,[245,165,36]],[85,[229,72,77]]];
+function pressCol(p){ if(p===null||p===undefined) return null; p=Math.max(0,Math.min(100,p));
+  for(let k=1;k<PSTOPS.length;k++){ const [a,ca]=PSTOPS[k-1],[b,cb]=PSTOPS[k]; if(p<=b||k===PSTOPS.length-1){ const t=Math.max(0,Math.min(1,(p-a)/(b-a)));
+    return `rgb(${ca.map((c,q)=>Math.round(c+(cb[q]-c)*t)).join(",")})`; } } }
+const regArr = () => (S.reg==="plus" && S.data.regime_plus) ? S.data.regime_plus : S.data.regime;
+const $ = id => document.getElementById(id);
+const fr = s => { const [y,m,dd]=s.split("-"); return dd? `${dd}/${m}/${y}` : `${m}/${y}`; };
+const sgn = (v, nd=1) => v===null||v===undefined||isNaN(v) ? "–" : (v>0?"+":"") + v.toFixed(nd).replace(".",",") + " %";
+const num = (v, nd=2) => v===null||v===undefined ? "–" : v.toFixed(nd).replace(".",",");
+
+async function load(){
+  let d;
+  try{ d = await (await fetch("signals.json", {cache:"no-cache"})).json(); }
+  catch(e){ $("loading").textContent = "Impossible de charger les données ("+e+")"; return; }
+  S.data = d;
+  d.byId = Object.fromEntries(d.composites.map(c => [c.id, c]));
+  d.time = d.dates.map(s => Date.parse(s+"T00:00:00Z"));
+  for(const c of d.composites){
+    c.sigSet = new Set(c.signals);
+    if(c.variants && c.variants.legacy) c.legacySet = new Set(c.variants.legacy);
+    if(c.variants && c.variants.alt) c.stSet = new Set(c.variants.alt);
+  }
+  $("loading").remove();
+  header(); home(); render(); legend(); more();
+}
+
+function panelComp(id){ return id==="riskoff" && S.rb ? S.data.byId.riskoff_b : S.data.byId[id]; }
+function signalsOf(c){
+  if(c.id==="bottom" && S.legacy) return c.variants.legacy || [];
+  if(c.id==="riskoff" && S.st) return c.variants.alt || [];
+  return c.signals;
+}
+function idxOf(s){
+  const t = Date.parse(s+"T00:00:00Z"), a = S.data.time; let lo=0, hi=a.length-1;
+  while(lo<hi){ const m=(lo+hi)>>1; if(a[m]<t) lo=m+1; else hi=m; }
+  return lo;
+}
+function lastSig(ids, before){
+  let best = null;
+  for(const id of ids){ const c = S.data.byId[id]; if(!c) continue;
+    for(const s of c.signals){ if(before && s > before) continue; if(!best || s > best.date) best = {date:s, id}; } }
+  return best;
+}
+function pctSince(date){ const d=S.data, i=idxOf(date), n=d.spx.length-1; return d.spx[i] && d.spx[n] ? (d.spx[n]/d.spx[i]-1)*100 : null; }
+
+function header(){
+  const d = S.data, rn = d.regime_plus_now || d.regime_now;
+  const [name, col] = REG[rn.code] || ["?","--dim"];
+  const p = $("regime"); p.textContent = name; p.style.background = css(col);
+  $("since").textContent = rn.since ? "depuis le " + fr(rn.since) : "";
+  $("asof").textContent = "données au " + fr(d.last_date);
+  const ny = new Date(new Date().toLocaleString("en-US",{timeZone:"America/New_York"}));
+  let n = 0, t = new Date(Date.parse(d.last_date+"T12:00:00"));
+  while(true){ t.setDate(t.getDate()+1); if(t > ny) break; const w=t.getDay(); if(w && w<6) n++; }
+  if(ny.getHours() < 18 && n > 0 && ny.getDay() && ny.getDay()<6) n--;
+  if(n > 2){ const s=$("stale"); s.style.display="block"; s.textContent = `Données en retard de ${n} séances (dernière : ${fr(d.last_date)}). La mise à jour quotidienne a peut-être échoué.`; }
+}
+
+// ---------------------------------------------------------------- alerte précoce : état courant
+function earlyState(){
+  const d=S.data, c=d.byId.early; if(!c || !c.signals.length) return null;
+  const pp = d.plus_params || {}, W = pp.warn_window || 21, n = d.dates.length-1;
+  const last = c.signals[c.signals.length-1], k = idxOf(last);
+  const creux = new Set(["bottom","confirmation","ddbottom"].flatMap(id => d.byId[id] ? d.byId[id].signals : []));
+  const bear = j => !(d.lt_trend[j] > 0);
+  for(let j=k; j<=n; j++){                          // tendance baissière : pas de limite de durée
+    if(!bear(j) && j-k >= W) return {last, active:false, end:j};
+    if(bear(j) && creux.has(d.dates[j])) return {last, active:false, end:j};
+    if(j-k >= 5){ let mx = -Infinity; for(let q=Math.max(0,j-19); q<=j; q++) mx = Math.max(mx, d.spx[q]||0);
+      if(d.spx[j] >= mx) return {last, active:false, end:j}; }
+  }
+  return {last, active:true, end: bear(n) ? null : k + W};
+}
+
+// ---------------------------------------------------------------- page « Aujourd'hui »
+function regimeWhy(arr, plus){
+  const d=S.data, n=arr.length-1, code=arr[n];
+  const risk = lastSig(plus ? ["riskoff","panic"] : ["riskoff"]);
+  const bullIds = plus ? ["bottom","confirmation","ddbottom"] : ["thrust","bottom","confirmation","capitulation","credit"];
+  const exitTxt = plus ? "Confirmation, Double creux ou Bottom (après une baisse d'au moins 12 %)" : "Thrust, Bottom, Confirmation, Capitulation ou Credit Reclaim";
+  const bull = lastSig(bullIds);
+  const nm = s => s ? `${NAMES[s.id]} du ${fr(s.date)}` : "aucun";
+  const mainRisk = risk && (!bull || risk.date >= bull.date);
+  if(plus){
+    const dd = lastSig(["ddbottom"]);
+    if(dd && (!risk || dd.date >= risk.date)){
+      const [w1, w2] = d.plus_params.boost_windows, k = idxOf(dd.date), at = j => j < d.dates.length ? "jusqu'au "+fr(d.dates[j]) : "encore "+(j-n)+" séances";
+      if(n - k < w2 && code >= 2) return `${nm(dd)}, signal de creux long terme : haussier ${at(k+w1)}, puis au moins haussier prudent ${at(k+w2)}, sauf nouveau risk-off.`;
+    }
+    const e = earlyState();
+    if(code===1 && !mainRisk && e && e.active)
+      return `Alerte précoce du ${fr(e.last)} : fragilité sous la surface alors que l'indice est encore près de ses plus-hauts.
+        ${e.end===null ? "Tendance de fond baissière : risk-off jusqu'à un plus-haut du S&P 500 sur 20 jours ou un signal de creux."
+          : `Risk-off court, levé au plus tard ${e.end < d.dates.length ? "le "+fr(d.dates[e.end]) : "dans "+(e.end-n)+" séances"}, ou plus tôt si le S&P 500 refait un plus-haut sur 20 jours.`}`;
+  }
+  if(code===1) return `Tendance de fond haussière, mais ${nm(risk)} : risk-off jusqu'au prochain signal ${exitTxt}. Le S&P 500 a fait ${sgn(pctSince(risk.date))} depuis.`;
+  if(code===3) return `Tendance de fond haussière, aucun risk-off en cours (dernier : ${nm(risk)}, levé par ${nm(bull)}).`;
+  const bib = plus ? lastSig(["bottom"]) : bull;
+  if(code===2){
+    const end = idxOf(bib.date) + (plus ? d.plus_params.bull_override_window : d.params.regime.bull_override_window);
+    return `Tendance de fond baissière, mais ${nm(bib)} : haussier prudent ${end < d.dates.length ? "jusqu'au "+fr(d.dates[end]) : "encore "+(end-n)+" séances"}, sauf nouveau risk-off.`;
+  }
+  return `Tendance de fond baissière. ${plus ? "Seul un Bottom ou un Double creux" : "Un signal haussier (Thrust, Bottom, Confirmation, Capitulation, Credit Reclaim)"} fera passer en haussier prudent (dernier : ${nm(bib)}).`;
+}
+
+function home(){
+  const d=S.data, n=d.dates.length-1;
+  const plus = !!d.regime_plus, arr = plus ? d.regime_plus : d.regime, rn = plus ? d.regime_plus_now : d.regime_now;
+  const [name, col] = REG[rn.code] || ["?","--dim"];
+  const dur = rn.since ? n - idxOf(rn.since) + 1 : null;
+  let h = `<div class="card"><div class="ctitle"><span class="small">Régime Vigie+</span>
+      <span class="small">${rn.since ? "depuis le "+fr(rn.since)+" · "+dur+" séance"+(dur>1?"s":"") : ""}</span></div>
+    <div class="big" style="color:${css(col)}">${name}</div>
+    <p class="why">${regimeWhy(arr, plus)}</p>`;
+  const cf = d.cond_fin;
+  if(plus && cf && rn.code<=1){
+    const ok = cf.state==="off";
+    h += `<p class="why" style="margin-top:6px;color:${ok?css("--bear"):"var(--muted)"}">${ok
+      ? `<b>Confirmé par les conditions financières</b> (Risk-Off depuis le ${fr(cf.since)}) : depuis 2008, le S&P 500 a baissé d'environ 30 %/an pendant ces risk-off confirmés.`
+      : `<b>Non confirmé par les conditions financières</b> (Risk-On) : depuis 2008, le S&P 500 a fait du surplace pendant ces risk-off non confirmés.`} <a href="fc.html" style="color:inherit">Voir →</a></p>`;
+  }
+  if(plus){
+    const rm = d.regime_now, [n2,c2] = REG[rm.code] || ["?","--dim"];
+    h += `<div class="kv" style="margin-top:10px"><span>Modèle reproduit</span><span style="color:${css(c2)}">${n2}${rm.since ? " · depuis le "+fr(rm.since) : ""}</span></div>`;
+  }
+  $("regCard").innerHTML = h + `</div>`;
+  watch();
+  // derniers signaux
+  const ids = ["riskoff","early","panic","capitulation","bottom","thrust","confirmation","credit","ddbottom"];
+  const all = [];
+  for(const id of ids){ const c=d.byId[id]; if(c) for(const s of c.signals) all.push({date:s, id}); }
+  all.sort((a,b) => a.date < b.date ? 1 : -1);
+  $("recent").innerHTML = `<div class="card"><div class="ctitle"><h2>Derniers signaux</h2><span class="small">S&P 500 depuis</span></div><table>
+    ${all.slice(0,10).map(s => `<tr><td>${fr(s.date)}</td><td><span class="tag" style="background:${css(COLORS[s.id])};margin-right:8px">${LETTER[s.id]}</span>${NAMES[s.id]}</td>
+      <td class="num">${sgn(pctSince(s.date))}</td></tr>`).join("")}</table></div>`;
+}
+
+function watch(){
+  const d=S.data, n=d.dates.length-1, B=d.byId, rows=[];
+  const meter = (v, th, col) => `<div class="meter"><i style="width:${Math.max(0,Math.min(100,v||0))}%;background:${(v||0)>=th?col:"#59606e"}"></i><b style="left:${th}%"></b></div>`;
+  const row = (id, name, val, sub, m) => rows.push(`<div class="w" data-id="${id}"><span class="tag" style="background:${css(COLORS[id])}">${LETTER[id]}</span>
+      <span class="nm">${name}</span><span class="val">${val}</span>${m||""}<span class="sub">${sub}</span></div>`);
+  if(d.pressure && d.pressure[n]!==null){ const p=d.pressure[n], p10=d.pressure[Math.max(0,n-10)], dp=p-(p10??p), pp=d.pressure_parts;
+    const NM={participation:"participation",alertes:"alertes",stress:"stress",tendance:"tendance",prix:"prix",conditions:"conditions financières"};
+    const on = pp ? Object.entries(pp.baisse).filter(([k,v])=>v>=50).map(([k])=>NM[k]||k) : [];
+    rows.push(`<div class="w" data-id=""><span class="tag" style="background:${pressCol(p)}">%</span><span class="nm">Pression baissière</span><span class="val">${p}</span>
+      <div class="meter"><i style="width:${p}%;background:${pressCol(p)}"></i></div>
+      <span class="sub">${dp>=3?"en hausse":dp<=-3?"en baisse":"stable"} sur 10 séances (${dp>0?"+":""}${dp}) · ${on.length ? "côté baissier : "+on.join(", ") : "aucune famille baissière marquée"}${pp&&pp.hausse>=30?" · signaux de creux présents":""} · couleur de la ligne du graphique, indicative</span></div>`); }
+  const ls = c => { const s=c.signals.slice(-1)[0]; return s ? `dernier signal le ${fr(s)} (${sgn(pctSince(s))} depuis)` : "aucun signal"; };
+  if(B.riskoff){ const c=B.riskoff; row("riskoff","Risk-Off", `${c.today ?? 0} %`, `${c.components.filter(k=>k.available&&k.active_today).length} composants allumés sur ${c.n_available} · seuil ${c.threshold} % · ${ls(c)}`, meter(c.today, c.threshold, css("--riskoff"))); }
+  if(B.early){ const e=earlyState();
+    row("early","Alerte précoce", e && e.active ? "active" : "calme",
+      e ? (e.active ? `depuis le ${fr(e.last)} · levée au plus tard ${e.end < d.dates.length ? "le "+fr(d.dates[e.end]) : "dans "+(e.end-n)+" séances"}` : `dernière le ${fr(e.last)}`) : "aucune"); }
+  if(B.panic){ const c=B.panic, on=c.components.filter(k=>k.available&&k.active_today).length, av=c.components.filter(k=>k.available).length;
+    row("panic","Panique", `${on}/${av} ratios`, `ratios de volatilité hors bande · alerte à ${c.threshold} % · ${ls(c)}`, meter(c.today, c.threshold, css("--panic"))); }
+  for(const id of ["capitulation","bottom","confirmation"]) if(B[id]){ const c=B[id];
+    row(id, c.label, `${c.today ?? 0} %`, `seuil ${c.threshold} % · ${ls(c)}`, meter(c.today, c.threshold, css(COLORS[id]))); }
+  if(B.ddbottom){ const ds=d.double_dip_state, a=ds&&ds.armed;
+    row("ddbottom","Double creux", ds && ds.pct50!==null ? String(ds.pct50).replace(".",",")+" %" : "–",
+      `% des actions au-dessus de leur MM50 (moyenne S&P 500 / toutes actions US)${ds && ds.votes ? " · "+ds.votes+"/"+ds.of+" réglages ont tiré" : ""} · ${a ? (a.bounced ? "armé : signal si repasse sous 10 %" : "1er passage sous 10 % le "+fr(a.first)) : "pas de séquence en cours"} · ${ls(B.ddbottom)}`); }
+  if(B.putcall && d.putcall){ const e=d.putcall.ema[n], u=d.putcall.upper[n];
+    row("putcall","Peur des options", e!==null && u!==null ? (e>u ? "élevée" : "normale") : "–", `put/call ${num(e)} · bande haute ${num(u)} · indicatif, hors régime · ${ls(B.putcall)}`); }
+  $("watch").innerHTML = `<div class="card"><h2>À surveiller</h2>${rows.join("")}</div>`;
+  for(const el of $("watch").querySelectorAll(".w")) if(el.dataset.id) el.onclick = () => openComp(el.dataset.id);
+}
+
+function legend(){
+  const it = [["R","--riskoff","Risk-Off"],["A","--early","Alerte précoce"],["P","--panic","Panique"],["B","--bottom","Bottom"],
+              ["C","--confirmation","Confirmation"],["T","--thrust","Thrust"],["K","--capitulation","Capitulation"],["D","--dd","Double creux"]];
+  $("legend").innerHTML = `<span>▼ baissier ▲ haussier :</span>` + it.map(([l,c,t]) => `<span><span class="sw" style="background:${css(c)}"></span>${l} ${t}</span>`).join("")
+    + (S.data.pressure && S.grad && S.reg==="plus" ? `<span>Ligne : pression baissière <span class="sw" style="width:70px;background:linear-gradient(90deg,${PSTOPS.map(([p,c])=>`rgb(${c}) ${p}%`).join(",")})"></span> 0 → 100</span>` : "")
+    + `<span>Fond : <span class="sw" style="background:${css("--bull")}"></span>haussier <span class="sw" style="background:${css("--cautious")}"></span>prudent <span class="sw" style="background:${css("--risk")}"></span>risk-off <span class="sw" style="background:${css("--bear")}"></span>baissier</span>`;
+}
+
+// ---------------------------------------------------------------- graphique
+const cv = $("chart"), ctx = cv.getContext("2d");
+let L = null;
+function range(){
+  const n = S.data.dates.length;
+  if(S.view) return S.view;
+  if(!S.years) return [0, n-1];
+  const cut = S.data.time[n-1] - S.years*365.25*864e5;
+  return [Math.max(0, S.data.time.findIndex(t => t >= cut)), n-1];
+}
+function layout(){
+  const w = cv.parentElement.clientWidth;
+  const P = S.panels ? PANELS : [];
+  const top = 26, spxH = Math.round(Math.min(380, Math.max(230, w*0.5))), gap = 6, pH = w < 500 ? 50 : 60, axis = 30;
+  const h = top + spxH + gap + P.length*(pH+gap) + axis;
+  const dpr = window.devicePixelRatio || 1;
+  cv.style.height = h+"px"; cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const left = 4, right = 40;
+  return {w, h, top, spxH, left, right, plotW: w-left-right, panels: P.map((id,k) => ({id, y: top+spxH+gap+k*(pH+gap), h:pH})), axisY: h-axis};
+}
+function render(){
+  if(!S.data) return;
+  L = layout();
+  const d = S.data, [i0,i1] = range(); L.i0=i0; L.i1=i1;
+  const X = i => L.left + (i-i0)/(i1-i0)*L.plotW; L.X = X;
+  ctx.clearRect(0,0,L.w,L.h);
+  ctx.font = "11px system-ui,sans-serif"; ctx.textBaseline = "middle";
+  let lo=Infinity, hi=-Infinity;
+  for(let i=i0;i<=i1;i++){ const v=d.spx[i]; if(v){ lo=Math.min(lo,v); hi=Math.max(hi,v);} }
+  const pad = (Math.log(hi)-Math.log(lo))*0.12, lmin = Math.log(lo)-pad, lmax = Math.log(hi)+pad*0.6;
+  const Y = v => L.top + (lmax-Math.log(v))/(lmax-lmin)*L.spxH; L.Y = Y;
+  ctx.strokeStyle = css("--line"); ctx.fillStyle = css("--dim"); ctx.lineWidth = 1;
+  for(const v of niceLogTicks(Math.exp(lmin), Math.exp(lmax))){
+    const y = Math.round(Y(v))+.5; ctx.beginPath(); ctx.moveTo(L.left,y); ctx.lineTo(L.left+L.plotW,y); ctx.stroke();
+    ctx.textAlign="left"; ctx.fillText(fmtK(v), L.left+L.plotW+4, y);
+  }
+  const RG = regArr();
+  for(let i=i0;i<=i1;){
+    const r = RG[i]; let j=i; while(j<=i1 && RG[j]===r) j++;
+    if(r!==null && r!==undefined){ ctx.fillStyle = css(REG[r][1]); ctx.globalAlpha=.08;
+      ctx.fillRect(X(i), L.top, Math.max(1,X(j-1)-X(i)+1), L.spxH); ctx.globalAlpha=1; }
+    i=j;
+  }
+  if(S.refs){
+    for(const r of d.references){
+      if(r.target.startsWith("fci")) continue;
+      const ix = idxOf(r.date.length===7 ? r.date+"-15" : r.date); if(ix<i0||ix>i1) continue;
+      const col = css(COLORS[r.target.split("/")[0].split("|")[0]] || "--muted");
+      ctx.strokeStyle = col; ctx.globalAlpha=.35; ctx.setLineDash([2,3]);
+      const x = Math.round(X(ix))+.5; ctx.beginPath(); ctx.moveTo(x,L.top); ctx.lineTo(x,L.axisY); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha=1;
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x,L.top-4); ctx.lineTo(x+4,L.top); ctx.lineTo(x,L.top+4); ctx.lineTo(x-4,L.top); ctx.fill();
+    }
+  }
+  ctx.lineWidth = 1.8; ctx.lineJoin = "round";
+  const PR = S.grad && S.reg==="plus" ? d.pressure : null, qz = i => PR && PR[i]!==null && PR[i]!==undefined ? Math.round(PR[i]/4)*4 : null;
+  const key = PR ? qz : (i => RG[i]);
+  for(let i=i0;i<i1;){
+    const r = key(i); let j=i; while(j<i1 && key(j)===r) j++;
+    ctx.strokeStyle = (r===null||r===undefined) ? css("--muted") : PR ? pressCol(r) : css(REG[r][1]);
+    ctx.beginPath(); let started=false;
+    for(let k=i;k<=j;k++){ const v=d.spx[k]; if(!v) continue; const x=X(k), y=Y(v); started? ctx.lineTo(x,y) : (ctx.moveTo(x,y), started=true); }
+    ctx.stroke(); i=j;
+  }
+  const stack = {};
+  const arrowIds = [...PANELS, "early", "ddbottom"];
+  if(S.extra) arrowIds.push("putcall");
+  for(const id of arrowIds){
+    const c = panelComp(id); if(!c) continue; const col = css(COLORS[c.id]);
+    for(const s of signalsOf(c)){
+      const ix = idxOf(s); if(ix<i0||ix>i1||!d.spx[ix]) continue;
+      const bear = BEARISH.has(c.id);
+      const key = ix+(bear?"u":"d"); const off = (stack[key]=(stack[key]||0)+1)-1;
+      const x = X(ix), y = Y(d.spx[ix]);
+      arrow(x, bear ? y-10-off*16 : y+10+off*16, bear, col, LETTER[c.id]);
+    }
+  }
+  const cr = d.byId.credit;
+  if(cr) for(const s of cr.signals){
+    const ix = idxOf(s); if(ix<i0||ix>i1||!d.spx[ix]) continue;
+    const key = ix+"d"; const off = (stack[key]=(stack[key]||0)+1)-1;
+    const x = X(ix), y = Y(d.spx[ix]) + 10 + off*16;
+    ctx.fillStyle = css("--credit"); ctx.beginPath(); ctx.moveTo(x,y-5); ctx.lineTo(x+5,y); ctx.lineTo(x,y+5); ctx.lineTo(x-5,y); ctx.fill();
+  }
+  ctx.fillStyle = css("--muted"); ctx.textAlign="left"; ctx.font = "600 12px system-ui,sans-serif";
+  ctx.fillText("S&P 500", L.left+2, L.top-12); ctx.font = "11px system-ui,sans-serif";
+  for(const p of L.panels){
+    const c = panelComp(p.id); const col = css(COLORS[c.id]);
+    const y0 = p.y, h = p.h, base = y0+h;
+    ctx.fillStyle = css("--panel"); ctx.fillRect(L.left, y0, L.plotW, h);
+    const th = c.id==="bottom" && S.legacy ? 50 : c.threshold;
+    const cols = Math.max(1, Math.floor(L.plotW)), per = (i1-i0+1)/cols;
+    for(let k=0;k<cols;k++){
+      const a = Math.floor(i0+k*per), b = Math.max(a, Math.floor(i0+(k+1)*per)-1);
+      let mx = -1; for(let i=a;i<=b && i<=i1;i++){ const v=c.count[i]; if(v!==null && v>mx) mx=v; }
+      if(mx<=0) continue;
+      ctx.fillStyle = mx>=th ? col : "#454b58";
+      const bh = mx/100*(h-4), bw = Math.max(1, L.plotW/cols*(per<1? per : 1));
+      ctx.fillRect(L.left + k*L.plotW/cols, base-bh, Math.max(1,bw*0.9), bh);
+    }
+    const ty = Math.round(base - th/100*(h-4))+.5;
+    ctx.strokeStyle = col; ctx.setLineDash([4,3]); ctx.beginPath(); ctx.moveTo(L.left,ty); ctx.lineTo(L.left+L.plotW,ty); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = css("--dim"); ctx.textAlign="left"; ctx.fillText(th+" %", L.left+L.plotW+4, ty);
+    ctx.font = "600 12px system-ui,sans-serif"; ctx.fillStyle = col;
+    ctx.fillText(`${LETTER[c.id]} · ${c.label}  ${c.count[c.count.length-1] ?? "–"} %`, L.left+6, y0+10);
+    ctx.font = "11px system-ui,sans-serif";
+  }
+  ctx.fillStyle = "#151820"; ctx.fillRect(L.left, L.axisY, L.plotW, L.h-L.axisY);
+  ctx.fillStyle = css("--dim"); ctx.textAlign="right"; ctx.fillText("⇆", L.left+L.plotW+16, L.axisY+13);
+  ctx.fillStyle = css("--muted"); ctx.textAlign="center"; ctx.strokeStyle = css("--line");
+  for(const [ix,lab] of timeTicks(i0,i1)){
+    const x = Math.round(X(ix))+.5;
+    ctx.beginPath(); ctx.moveTo(x, L.axisY-4); ctx.lineTo(x, L.axisY); ctx.stroke();
+    ctx.fillText(lab, x, L.axisY+13);
+  }
+  if(S.hover!==null) crosshair(S.hover);
+}
+function arrow(x, y, down, col, letter){
+  ctx.fillStyle = col; ctx.beginPath();
+  if(down){ ctx.moveTo(x,y+5); ctx.lineTo(x-5,y-4); ctx.lineTo(x+5,y-4); }
+  else { ctx.moveTo(x,y-5); ctx.lineTo(x-5,y+4); ctx.lineTo(x+5,y+4); }
+  ctx.fill();
+  if(L.i1-L.i0 < 1400){ ctx.font="700 10px system-ui,sans-serif"; ctx.textAlign="center";
+    ctx.fillText(letter, x, down? y-11 : y+12); ctx.font="11px system-ui,sans-serif"; }
+}
+function niceLogTicks(a,b){
+  const out=[], steps=[1,2,2.5,5], raw = (b-a)/5, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  let st = mag; for(const s of steps){ if(s*mag >= raw){ st=s*mag; break; } st = 10*mag; }
+  for(let v=Math.ceil(a/st)*st; v<=b; v+=st) out.push(v);
+  return out;
+}
+function fmtK(v){ return v>=1000 ? (v/1000).toFixed(v>=10000?0:1).replace(/\.0$/,"")+"k" : String(Math.round(v)); }
+function timeTicks(i0,i1){
+  const d=S.data.dates, out=[], span = (S.data.time[i1]-S.data.time[i0])/864e5;
+  const monthly = span < 500, step = span>4000? 2 : 1, every = L.w < 500 ? 3 : 2;
+  let last=null;
+  for(let i=i0;i<=i1;i++){
+    const y=+d[i].slice(0,4), m=+d[i].slice(5,7), key = monthly ? y*12+m : y;
+    if(last!==null && key!==last){
+      if(monthly){ if((m-1)%every===0) out.push([i, m===1? String(y) : ["jan","fév","mar","avr","mai","juin","juil","août","sep","oct","nov","déc"][m-1]]); }
+      else if(y%step===0) out.push([i, String(y)]);
+    }
+    last=key;
+  }
+  return out;
+}
+function crosshair(ix){
+  const d=S.data, x=Math.round(L.X(ix))+.5;
+  ctx.strokeStyle="rgba(255,255,255,.35)"; ctx.beginPath(); ctx.moveTo(x,L.top); ctx.lineTo(x,L.axisY); ctx.stroke();
+  if(d.spx[ix]){ ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(L.X(ix), L.Y(d.spx[ix]), 3, 0, 7); ctx.fill(); }
+  let h = `<b>${fr(d.dates[ix])}</b><div class="k"><span>S&P 500</span><span>${d.spx[ix]?.toLocaleString("fr-FR")}</span></div>`;
+  for(const [lab, arr] of [["Vigie+", d.regime_plus], ["Modèle", d.regime]]){
+    const r = arr ? arr[ix] : null;
+    if(r!==null && r!==undefined) h += `<div class="k"><span>${lab}</span><span style="color:${css(REG[r][1])}">${REG[r][0]}</span></div>`;
+  }
+  if(d.pressure && d.pressure[ix]!==null) h += `<div class="k"><span>Pression baissière</span><span style="color:${pressCol(d.pressure[ix])}">${d.pressure[ix]}</span></div>`;
+  for(const id of PANELS){ const c=panelComp(id), v=c.count[ix];
+    const sig = (c.id==="bottom"&&S.legacy ? c.legacySet : c.id==="riskoff"&&S.st ? c.stSet : c.sigSet).has(d.dates[ix]) ? " ●" : "";
+    h += `<div class="k"><span><span class="sw" style="background:${css(COLORS[c.id])}"></span>${c.label}</span><span>${v ?? "–"} %${sig}</span></div>`; }
+  for(const id of ["early","ddbottom"]){ const c=d.byId[id]; if(c && c.sigSet.has(d.dates[ix])) h += `<div class="k"><span><span class="sw" style="background:${css(COLORS[id])}"></span>${NAMES[id]}</span><span>●</span></div>`; }
+  if(S.refs) for(const q of d.references.filter(q => q.date===d.dates[ix])) h += `<div class="small">◆ ${q.label}</div>`;
+  const tip=$("tip"); tip.innerHTML = h; tip.style.display="block";
+  const tw = tip.offsetWidth; tip.style.left = (L.X(ix) + 12 + tw > L.w ? Math.max(0, L.X(ix)-tw-12) : L.X(ix)+12) + "px";
+  tip.style.top = (L.top+4) + "px";
+}
+function pointer(e){
+  if(!L) return; const x = local(e).x;
+  if(x<L.left || x>L.left+L.plotW){ leave(); return; }
+  S.hover = Math.round(L.i0 + (x-L.left)/L.plotW*(L.i1-L.i0)); render();
+}
+function leave(){ S.hover=null; $("tip").style.display="none"; render(); }
+
+// --- zoom : pincement, glissement sur la barre des dates, molette
+const PTS = new Map(); let G = null;
+function setView(a, span){
+  const n = S.data.dates.length;
+  span = Math.max(20, Math.min(n-1, span)); a = Math.max(0, Math.min(n-1-span, a));
+  S.view = [Math.round(a), Math.round(a+span)];
+  for(const b of $("range").children) b.classList.remove("on");
+  render(); redrawMore();
+}
+let rv; function redrawMore(){ clearTimeout(rv); rv = setTimeout(() => { if(!$("v-more").hidden) more(); }, 150); }
+function local(e){ const r = cv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; }
+const idxAt = x => L.i0 + (x-L.left)/L.plotW*(L.i1-L.i0);
+function pinchState(){ const [a,b] = [...PTS.values()]; return {d: Math.max(10, Math.abs(a.x-b.x)), mid: (a.x+b.x)/2}; }
+cv.addEventListener("pointerdown", e => {
+  if(!L) return; const p = local(e); PTS.set(e.pointerId, p);
+  if(PTS.size === 2){ const s = pinchState(); G = {type:"pinch", d0:s.d, span:L.i1-L.i0, anchor:idxAt(s.mid)}; leave(); }
+  else if(PTS.size === 1){
+    if(p.y >= L.axisY - 4){ G = {type:"axis", x0:p.x, view:[L.i0, L.i1]}; cv.setPointerCapture(e.pointerId); }
+    else { G = {type:"tap", x0:p.x, y0:p.y, moved:false}; pointer(e); }
+  }
+});
+cv.addEventListener("pointermove", e => {
+  if(!L) return;
+  if(PTS.has(e.pointerId)) PTS.set(e.pointerId, local(e));
+  if(G && G.type === "pinch" && PTS.size >= 2){ const s = pinchState(), span = G.span * G.d0 / s.d; setView(G.anchor - (s.mid - L.left)/L.plotW*span, span); return; }
+  if(G && G.type === "axis"){ const dx = local(e).x - G.x0, span0 = G.view[1]-G.view[0], span = span0 * Math.exp(-dx/120); setView(G.view[1] - span, span); return; }
+  if(G && G.type === "tap"){ const p = local(e); if(Math.abs(p.x-G.x0) + Math.abs(p.y-G.y0) > 8) G.moved = true; }
+  pointer(e);
+});
+function up(e){
+  const p = PTS.get(e.pointerId); PTS.delete(e.pointerId);
+  if(G && G.type === "tap" && !G.moved && e.type === "pointerup" && p){
+    const pan = L.panels.find(q => p.y>=q.y && p.y<=q.y+q.h);
+    if(pan) openComp(pan.id);
+  }
+  if(PTS.size === 0) G = null; else if(G && G.type === "pinch") G = null;
+}
+cv.addEventListener("pointerup", up);
+cv.addEventListener("pointercancel", up);
+cv.addEventListener("pointerleave", e => { if(e.pointerType === "mouse") leave(); });
+cv.addEventListener("wheel", e => {
+  if(!L || !(e.ctrlKey || local(e).y >= L.axisY - 4)) return; e.preventDefault();
+  const x = local(e).x, span = (L.i1-L.i0) * Math.exp(e.deltaY/400);
+  setView(idxAt(x) - (x-L.left)/L.plotW*span, span);
+}, {passive:false});
+cv.addEventListener("dblclick", e => { if(local(e).y >= L.axisY - 4){ S.view = null; S.years = 5;
+  for(const b of $("range").children) b.classList.toggle("on", b.dataset.r==="5"); render(); redrawMore(); } });
+
+// ---------------------------------------------------------------- page « Détails »
+const COMP_IDS = ["riskoff","early","panic","capitulation","bottom","thrust","confirmation"];
+function openComp(id){
+  if(!COMP_IDS.includes(id)){ tab("more"); return; }
+  S.sel = id; tab("more"); $("secComp").open = true; $("secComp").scrollIntoView({behavior:"smooth"});
+}
+function more(){ if(!S.data) return; comp(); auxView(); perf(); about(); valid(); }
+
+function comp(){
+  const d=S.data;
+  let h = `<div class="chips">${COMP_IDS.filter(id => d.byId[id]).map(id => { const on = id===S.sel, col = css(COLORS[id]);
+    return `<button data-c="${id}" class="${on?"on":""}" style="${on?`background:${col};border-color:${col}`:""}">${NAMES[id]}</button>`; }).join("")}</div>`;
+  const c = panelComp(S.sel), col = css(COLORS[c.id]);
+  h += `<div class="ctitle"><h2 style="color:${col}">${c.label}</h2>
+    <span class="small">${c.id==="early" ? "" : `aujourd'hui ${c.today ?? "–"} % · seuil ${c.threshold} % · `}${c.n_available}/${c.n_components} composants</span></div>
+    <p class="small">${c.description}</p>
+    <p class="small">Derniers signaux : ${signalsOf(c).slice(-8).map(fr).join(", ") || "aucun"}</p>`;
+  if(c.id==="bottom") h += `<p class="small">Variante 2022 : ${(c.variants.legacy||[]).slice(-6).map(fr).join(", ")}</p>`;
+  if(c.id==="riskoff") h += `<p class="small">Version d'origine : ${(c.variants.alt||[]).slice(-6).map(fr).join(", ")}</p>`;
+  for(const k of c.components){
+    const on = k.available && k.active_today;
+    h += `<div class="comp"><span class="dot" style="${on?`background:${col}`:""}"></span>
+      <span class="cname">${k.id} · ${k.name}</span><span><span class="chip ${k.status}">${k.status}</span></span>
+      <span class="rule">${k.rule}${k.available ? ` — dernier déclenchement : ${k.last_trigger ? fr(k.last_trigger) : "jamais"}` : " — données absentes"}</span>
+      ${k.note ? `<span class="note">${k.note}</span>` : ""}
+      ${k.available ? `<canvas class="strip" data-a="${k.id}"></canvas>` : ""}</div>`;
+  }
+  $("comp").innerHTML = h;
+  for(const b of $("comp").querySelectorAll(".chips button")) b.onclick = () => { S.sel = b.dataset.c; comp(); };
+  const [i0,i1] = range();
+  for(const el of $("comp").querySelectorAll("canvas.strip")){
+    const k = c.components.find(q => q.id===el.dataset.a), w = el.clientWidth, dpr = devicePixelRatio||1;
+    el.width = w*dpr; el.height = 8*dpr; const g = el.getContext("2d"); g.scale(dpr,dpr);
+    g.fillStyle = "#232731"; g.fillRect(0,0,w,8); g.fillStyle = col;
+    const n=i1-i0+1;
+    if(c.id==="early"){ for(const s of k.triggers||[]){ const i=idxOf(s); if(i>=i0&&i<=i1) g.fillRect((i-i0)/n*w-1, 0, 3, 8); } }
+    else for(let i=i0;i<=i1;i++) if(k.active[i]==="1") g.fillRect((i-i0)/n*w, 0, Math.max(1,w/n), 8);
+  }
+}
+
+function pcNote(){
+  const d=S.data, pc=d.putcall, qc=d.byId.putcall; if(!pc || !pc.crosses) return "";
+  const n=d.dates.length-1, last=pc.crosses.slice(-1)[0];
+  if(last && !qc.signals.includes(last) && n-idxOf(last) < 63)
+    return `<p class="small">Dernier franchissement le ${fr(last)} : pas de signal, le S&P était déjà à ${sgn((d.spx[idxOf(last)]/Math.max(...d.spx.slice(Math.max(0,idxOf(last)-62), idxOf(last)+1))-1)*100)} de son plus haut 63 j (filtre « marché sain » : moins de ${pc.max_dd} %).</p>`;
+  return "";
+}
+function auxView(){
+  const d=S.data, n=d.dates.length;
+  let h = "";
+  const dc = d.byId.ddbottom, ds = d.double_dip_state;
+  if(dc){
+    const a = ds && ds.armed;
+    h += `<div><h3 style="color:${css("--dd")}">${dc.label}</h3><p class="small">${dc.description}</p><p class="small">Règle : ${dc.components[0].rule}.</p>
+      <p class="small">Aujourd'hui : <b>${ds && ds.pct50!==null ? String(ds.pct50).replace(".",",")+" %" : "–"}</b> en moyenne au-dessus de leur MM50${ds && ds.s5!==null && ds.mm!==null ? ` (S&P 500 ${String(ds.s5).replace(".",",")} %, toutes actions US ${String(ds.mm).replace(".",",")} %)` : ""} · vote ${ds ? ds.votes+"/"+ds.of+" (signal à "+ds.need+")" : "–"} ·
+      ${a ? `séquence en cours : 1er passage sous 10 le ${fr(a.first)}, ${a.bounced ? "rebond au-dessus de 20 fait, signal si nouveau passage sous 10" : "rebond au-dessus de 20 attendu"} (encore ${a.deadline} séances)` : "pas de séquence en cours"}.</p>
+      <p class="small">Signaux : ${dc.signals.map(fr).join(", ") || "aucun"}</p></div>`;
+  }
+  const qc = d.byId.putcall;
+  if(qc && d.putcall){
+    h += `<div class="sub3"><h3 style="color:${css("--putcall")}">${qc.label}</h3><p class="small">${qc.description}</p>
+      <p class="small">Règle : ${qc.components[0].rule}.</p><p class="small">Signaux : ${qc.signals.slice(-8).map(fr).join(", ") || "aucun"}</p>${pcNote()}
+      <canvas id="pcSpark" style="width:100%;height:80px;display:block"></canvas>
+      <p class="small"><span class="sw" style="background:#7aa7ff"></span>put/call (EMA 10 j) <span class="sw" style="background:${css("--putcall")};margin-left:8px"></span>bande haute ·
+      ● signal · ○ franchissement alors que le S&P avait déjà baissé de plus de ${d.putcall.max_dd} %</p></div>`;
+  }
+  const cr = d.byId.credit;
+  if(cr){
+    const r = d.credit_ranks || {};
+    h += `<div class="sub3"><h3 style="color:${css("--credit")}">◆ ${cr.label}</h3><p class="small">${cr.description}</p>
+      <p class="small">Signaux : ${cr.signals.map(fr).join(", ") || "aucun"}</p>
+      <table><tr><th>Rang 63 j (dernière séance)</th><th class="num"></th></tr>
+      ${Object.entries(r).map(([k,v]) => `<tr><td>${k}</td><td class="num" style="color:${v>=51?"#7fd1a0":v<=10?"#ff8b8f":""}">${v ?? "–"}</td></tr>`).join("")}</table></div>`;
+  }
+  const fc = d.byId.fci;
+  if(fc){
+    const rk = d.fci_rank, last = rk ? rk[n-1] : null;
+    const st = fc.components.map(k => [k.id, k.last_trigger]).sort((a,b)=> (a[1]||"") < (b[1]||"") ? 1 : -1)[0];
+    h += `<div class="sub3"><h3 style="color:${css("--risk")}">${fc.label}</h3><p class="small">${fc.description}</p>
+      <p class="small">Rang actuel : <b>${last ?? "–"}</b> · état : <b>${st && st[0]==="F1" ? "risk-off depuis le "+fr(st[1]) : st && st[1] ? "risk-on depuis le "+fr(st[1]) : "–"}</b></p>
+      <canvas id="fciSpark" style="width:100%;height:70px;display:block"></canvas></div>`;
+  }
+  const cs = d.capitulation_score, sc = d.capitulation_scale;
+  if(cs){ const v = cs[n-1];
+    h += `<div class="sub3"><h3 style="color:${css("--capitulation")}">Indicateur de capitulation</h3>
+      <p class="small">Lecture actuelle : <b>${v!==null ? (v*sc).toFixed(2).replace(".",",") : "–"}</b> · seuil -4,25.</p></div>`; }
+  $("aux").innerHTML = h;
+  const [i0,i1] = range();
+  const pe = $("pcSpark");
+  if(pe && d.putcall && pe.clientWidth){
+    const w = pe.clientWidth, hh = 80, dpr = devicePixelRatio||1;
+    pe.width=w*dpr; pe.height=hh*dpr; const g=pe.getContext("2d"); g.scale(dpr,dpr);
+    g.fillStyle="#1b1f27"; g.fillRect(0,0,w,hh);
+    let lo=Infinity, hi=-Infinity;
+    for(let i=i0;i<=i1;i++) for(const v of [d.putcall.ema[i], d.putcall.upper[i]]) if(v!==null){ lo=Math.min(lo,v); hi=Math.max(hi,v); }
+    const Yv = v => hh-3 - (v-lo)/(hi-lo||1)*(hh-6), Xv = i => (i-i0)/(i1-i0)*w;
+    for(const [arr,c] of [[d.putcall.upper, css("--putcall")],[d.putcall.ema,"#7aa7ff"]]){
+      g.strokeStyle=c; g.lineWidth=1; g.beginPath(); let st=false;
+      for(let i=i0;i<=i1;i++){ const v=arr[i]; if(v===null){ st=false; continue; } st? g.lineTo(Xv(i),Yv(v)) : (g.moveTo(Xv(i),Yv(v)), st=true); }
+      g.stroke();
+    }
+    g.fillStyle = css("--putcall"); g.strokeStyle = css("--putcall"); g.lineWidth = 1.2;
+    const sigs = new Set(qc.signals);
+    for(const s of (d.putcall.crosses || qc.signals)){ const i=idxOf(s); if(i<i0||i>i1) continue; g.beginPath(); g.arc(Xv(i), 6, 3, 0, 7); sigs.has(s) ? g.fill() : g.stroke(); }
+  }
+  const el = $("fciSpark");
+  if(el && d.fci_rank && el.clientWidth){
+    const w = el.clientWidth, hh = 70, dpr = devicePixelRatio||1;
+    el.width=w*dpr; el.height=hh*dpr; const g=el.getContext("2d"); g.scale(dpr,dpr);
+    g.fillStyle="#1b1f27"; g.fillRect(0,0,w,hh);
+    const Yv = v => hh-2 - v/100*(hh-4);
+    for(const [t,c] of [[95,"--riskoff"],[34,"--thrust"]]){ g.strokeStyle=css(c); g.setLineDash([3,3]); g.beginPath(); g.moveTo(0,Yv(t)); g.lineTo(w,Yv(t)); g.stroke(); }
+    g.setLineDash([]); g.strokeStyle="#7aa7ff"; g.lineWidth=1; g.beginPath(); let st=false;
+    for(let i=i0;i<=i1;i++){ const v=d.fci_rank[i]; if(v===null) continue; const x=(i-i0)/(i1-i0)*w; st? g.lineTo(x,Yv(v)) : (g.moveTo(x,Yv(v)), st=true); }
+    g.stroke();
+  }
+}
+
+function perf(){
+  const d=S.data; if(!d.stats){ $("perf").innerHTML = ""; return; }
+  const rows = [["buyhold","Toujours investi"],["model","Modèle reproduit"],["plus","Vigie+"]];
+  let h = `<div class="grid2">`;
+  for(const [per, st] of Object.entries(d.stats)){
+    const best = k => Math.max(...rows.map(r => st[r[0]][k]));
+    h += `<div><p class="small" style="margin:4px 0 2px">Depuis ${per}</p><table><tr><th></th><th class="num">Rend./an</th><th class="num">Pire baisse</th><th class="num">Ratio</th><th class="num">Investi</th></tr>
+      ${rows.map(([k,lab]) => { const s=st[k]; return `<tr><td>${lab}</td>
+        <td class="num ${s.cagr===best("cagr")?"best":""}">${sgn(s.cagr)}</td><td class="num ${s.mdd===best("mdd")?"best":""}">${s.mdd.toFixed(0)} %</td>
+        <td class="num ${s.ratio===best("ratio")?"best":""}">${num(s.ratio)}</td><td class="num">${s.invested} %</td></tr>`; }).join("")}</table></div>`;
+  }
+  $("perf").innerHTML = h + `</div><p class="small">Exposition simulée : investi en régime haussier ou haussier prudent, hors marché sinon (décision à la clôture,
+    0,05 % de frais par bascule, sans dividendes ni rémunération du cash). Ratio = rendement / volatilité.
+    Réglages choisis sur cette même période : à lire comme un ordre de grandeur.</p>`;
+}
+
+function about(){
+  const d=S.data;
+  $("about").innerHTML = `
+    <p><b>Le régime</b> part de la tendance de fond du S&P 500 (haussière ou baissière), puis les signaux le corrigent :</p>
+    <p class="small"><b style="color:${css("--bull")}">Haussier</b> : tendance de fond haussière, aucune alerte.<br>
+    <b style="color:${css("--risk")}">Risk-off</b> : tendance haussière mais alerte de fragilité. Trois déclencheurs :
+    le <b>Risk-Off</b> (détériorations internes près des plus-hauts), l'<b>alerte Panique</b> (ratios de volatilité tous en zone de stress)
+    et l'<b>alerte précoce</b> (crédit qui décroche, plus-bas sur 21 jours qui dominent ou volatilité du VIX qui s'emballe, alors que l'indice est au plus haut ; elle agit aussi en haussier prudent).
+    Les deux premiers durent jusqu'à un signal Confirmation, Double creux ou Bottom (un Bottom ne compte que si le S&P a déjà baissé d'au moins 12 %) ;
+    l'alerte précoce dure 21 séances au plus (sans limite si la tendance de fond est baissière) et s'arrête dès que le S&P refait un plus-haut sur 20 jours.<br>
+    <b style="color:${css("--cautious")}">Haussier prudent</b> : tendance baissière, mais un Bottom récent (${d.plus_params ? d.plus_params.bull_override_window : 18} séances), ou fin de l'effet d'un Double creux.<br>
+    <b style="color:${css("--bear")}">Baissier</b> : tendance de fond baissière sans signal de creux.</p>
+    <p class="small"><b>Double creux</b> : la part des actions au-dessus de leur moyenne 50 j (moyenne S&P 500 et toutes actions US) passe sous 10 %, remonte au-dessus de 20 %, puis repasse sous 10 % en moins de six mois.
+    Pour éviter l'effet couperet d'un seuil unique, 15 réglages voisins votent (creux 8 à 12 %, rebond 15 à 25 %) : le signal part quand la majorité a tiré.
+    Signal de creux long terme : haussier 42 séances, puis au moins haussier prudent jusqu'à un an.</p>
+    <p class="small"><b>Pression baissière</b> (couleur de la ligne du S&P, du vert au rouge) : jauge de 0 à 100, indicative, qui ne change pas le régime.
+    Cinq familles côté baisse (comptage Risk-Off, alertes en cours, Panique, tendance de fond, prix : sous la moyenne 50 j, plus-bas, profondeur de la baisse)
+    moins les signaux de creux (Confirmation, Thrust, Double creux, plus-hauts 20 j). Elle monte progressivement quand les preuves s'accumulent
+    et redescend vite ; un Double creux ou une Confirmation la fait chuter immédiatement. Des pré-alertes légères (crédit, plus-bas, volatilité du VIX
+    qui se tendent près des plus-hauts) la teintent de jaune ; le plancher baissier ne s'applique pas quand le S&P remonte au-dessus d'une moyenne 50 j montante ; si Vigie+ reste en risk-off elle devient orange en 6 séances, un risk-off de quelques jours restant jaune (rouge-orangé en baissier),
+    puis fonce si les signaux s'empilent. Poids égaux fixés à l'avance, non optimisés.
+    Sixième famille : les <a href="fc.html" style="color:inherit">conditions financières</a> en Risk-Off, comptées seulement pendant un risk-off ou un baissier, jamais pendant une reprise ni après un signal de creux : un risk-off confirmé vire plus vite au rouge, et la famille disparaît dès que Vigie+ réinvestit.</p>
+    <p class="small"><b>Modèle reproduit</b> : la reproduction du modèle de référence, sans ces ajouts (risk-off sur le seul Risk-Off ; levé par tout signal haussier ;
+    en tendance baissière, tout signal haussier donne ${d.params.regime.bull_override_window} séances de haussier prudent). Le sélecteur « Modèle » colore la courbe avec ce régime.</p>
+    <p class="small">Écartés après essais : sortie du risk-off sur deux signaux ou sur normalisation de la volatilité, put/call comme signal de creux,
+    filtres du Thrust, autres réglages de la tendance de fond, double creux avec second passage sous 15 %, flambée des taux et aplatissement de la courbe du VIX, dollar, McClellan, Hindenburg comme alertes précoces (trop de fausses alertes ou résultat moins bon).</p>
+    <p class="small">Statuts des composants : <span class="chip publié">publié</span> règle publiée · <span class="chip partiel">partiel</span> règle incomplète ou interprétée ·
+    <span class="chip approximation">approximation</span> règle propre à Vigie · <span class="chip manquant">manquant</span> données absentes.</p>
+    <p class="small">Dernière séance : ${fr(d.last_date)} · généré le ${d.generated_utc.replace("T"," ").replace("Z"," UTC")} · appli ${BUILD} ·
+    séries disponibles ${d.series ? d.series.available+"/"+d.series.total : "–"}.</p>`;
+}
+
+function valid(){
+  const d=S.data, rows=d.validation, ok = rows.filter(r=>r.status==="ok").length;
+  let h = `<p class="small">Signal attendu à ±${d.params.tolerance} séances de chaque date de référence du modèle d'origine : <b>${ok}/${rows.length}</b> retrouvées.</p>
+    <table><tr><th>Date</th><th>Événement</th><th>Statut</th><th class="num">Trouvé</th></tr>`;
+  for(const r of rows){
+    const cls = r.status==="n/a" ? "na" : r.status;
+    h += `<tr><td>${fr(r.date)}</td><td>${r.label}</td><td class="${cls}">${r.status}${r.lag!==null? ` (${r.lag>0?"+":""}${r.lag})` : ""}</td><td class="num">${r.found? fr(r.found) : "–"}</td></tr>`;
+  }
+  $("valid").innerHTML = h + `</table>`;
+}
+
+function tab(v){
+  for(const b of $("tabs").children) b.classList.toggle("on", b.dataset.v===v);
+  $("v-home").hidden = v!=="home"; $("v-more").hidden = v!=="more";
+  if(v==="more") more(); else render();
+  window.scrollTo({top:0});
+}
+$("tabs").addEventListener("click", e => { const v=e.target.dataset.v; if(v) tab(v); });
+for(const s of document.querySelectorAll("details.sec")) s.addEventListener("toggle", () => { if(s.open && S.data) auxView(); });
+$("range").addEventListener("click", e => {
+  const r=e.target.dataset.r; if(r===undefined) return; S.years=+r; S.view=null;
+  for(const b of $("range").children) b.classList.toggle("on", b===e.target); render();
+});
+$("regsel").addEventListener("click", e => {
+  const g=e.target.dataset.g; if(!g) return; S.reg=g;
+  for(const b of $("regsel").children) b.classList.toggle("on", b===e.target); render(); legend();
+});
+for(const [id,key] of [["grad","grad"],["panels","panels"],["refs","refs"],["extra","extra"],["legacy","legacy"],["st","st"],["rb","rb"]])
+  $(id).onchange = e => { S[key]=e.target.checked; if(!S.data) return; render(); legend(); };
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt=setTimeout(()=>{ render(); if(!$("v-more").hidden) more(); }, 120); });
+
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+load();
+</script>
+</body>
+</html>
