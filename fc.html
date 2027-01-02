@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Vigie · Conditions financières</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{--tn:#f5a524;--bg:#0f1115;--panel:#161920;--line:#262a33;--muted:#9aa1ae;--text:#e8eaee;--dim:#626877;--on:#30a46c;--off:#e5484d;--hb:#f5a524}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(15,17,21,.96);border-bottom:1px solid var(--line);padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1280px;margin:0 auto}
+h1{font-size:18px;margin:0;font-weight:700}
+a.back{color:var(--muted);text-decoration:none;font-weight:600}
+.pill{border-radius:999px;padding:3px 12px;font-weight:650;font-size:14px;color:#0f1115}
+.meta{color:var(--muted);font-size:13px}.grow{flex:1}
+main{max-width:1280px;margin:0 auto;padding:10px 12px 48px}
+.grid{display:flex;flex-direction:column}
+@media (min-width:960px){.grid{display:grid;grid-template-columns:minmax(330px,400px) 1fr;gap:12px;align-items:start}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 12px}
+.card h2{font-size:16px;margin:0 0 8px;font-weight:650}
+.big{font-size:28px;font-weight:750;line-height:1.15}
+.muted{color:var(--muted)}.small{font-size:13px}
+.gauge{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#30a46c33 0 34%,#ffffff10 34% 95%,#e5484d55 95%);margin:14px 0 4px}
+.gauge i{position:absolute;top:-4px;width:4px;height:18px;border-radius:2px;background:var(--text);transform:translateX(-2px)}
+.gl{display:flex;justify-content:space-between;font-size:12px;color:var(--dim)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.mini{height:6px;border-radius:3px;background:#ffffff12;margin-top:4px;position:relative}
+.mini b{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--muted);padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.seg button.on{background:#ffffff14;color:var(--text)}
+canvas{width:100%;display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:5px 4px;text-align:right;border-top:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+.why{line-height:1.55}
+#tip{position:fixed;pointer-events:none;background:#000c;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="back" href="./">← Vigie</a><h1>Conditions financières</h1>
+  <span id="pill" class="pill">…</span><span id="since" class="meta"></span>
+  <span class="grow"></span><span id="asof" class="meta"></span>
+</div></header>
+<main>
+  <div id="loading" class="muted">Chargement…</div>
+  <div class="grid" id="app" hidden>
+    <div>
+      <div class="card" id="state"></div>
+      <div class="card" id="comps"></div>
+      <div class="card" id="sigs"></div>
+    </div>
+    <div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <h2 style="margin:0">S&amp;P 500 et rang des conditions</h2>
+          <div class="seg" id="range"><button data-r="1">1 an</button><button data-r="5" class="on">5 ans</button><button data-r="0">Tout</button></div>
+        </div>
+        <canvas id="cv"></canvas>
+        <div class="small muted" style="margin-top:6px">Courbe verte : Risk-On, orange : Risk-On avec tension en hausse (◆ au début), rouge : Risk-Off. Panneau bas : rang sur 84 séances (lignes à 95 et 34).</div>
+      </div>
+      <div class="card" id="perf"></div>
+      <div class="card" id="about"></div>
+    </div>
+  </div>
+</main>
+<div id="tip"></div>
+<script>
+const $=s=>document.querySelector(s);
+const pct=(x,k=1)=>x==null?"–":(x*100).toFixed(k).replace(".",",")+" %";
+const num=(x,k=1)=>x==null?"–":Number(x).toFixed(k).replace(".",",");
+const fdate=s=>{const [y,m,d]=s.split("-");return `${d}/${m}/${y}`;};
+let D=null, R=5;
+fetch("fc.json",{cache:"no-store"}).then(r=>r.json()).then(j=>{D=j;init();}).catch(()=>{$("#loading").textContent="Données indisponibles.";});
+
+function init(){
+  $("#loading").hidden=true; $("#app").hidden=false;
+  const on=D.state==="on", col=on?"var(--on)":"var(--off)";
+  const p=$("#pill"); p.textContent=on?(D.tension?"Risk-On · tension":"Risk-On"):"Risk-Off"; p.style.background=on&&D.tension?"var(--tn)":col;
+  $("#since").textContent=D.since?`depuis le ${fdate(D.since)}`:"";
+  $("#asof").textContent=`Clôture du ${fdate(D.asof)}`;
+  const momPos=D.mom>0;
+  const need=on
+    ? `Passage en Risk-Off si le rang dépasse ${D.H} <b>et</b> que la tendance du S&amp;P 500 est négative.`
+    : `Retour en Risk-On si le rang passe sous ${D.B} <b>et</b> que la tendance du S&amp;P 500 est positive.`;
+  $("#state").innerHTML=`<h2>État</h2>
+    <div class="big" style="color:${col}">${on?"Risk-On":"Risk-Off"}</div>
+    <div class="muted small">${D.since?`depuis le ${fdate(D.since)}`:""}</div>
+    <div style="margin-top:12px">Rang des conditions (${D.L} séances) : <b>${num(D.rank)}</b> / 100</div>
+    <div class="gauge"><i style="left:${Math.max(0,Math.min(100,D.rank))}%"></i></div>
+    <div class="gl"><span>0 détendues</span><span>${D.B}</span><span>${D.H}</span><span>100 tendues</span></div>
+    <div style="margin-top:10px">Tendance du S&amp;P 500 : <b style="color:${momPos?"var(--on)":"var(--off)"}">${momPos?"positive":"négative"}</b></div>
+    ${D.tension?`<div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:#3a2a10;color:#f5c26b"><b>Tension en hausse</b> : rang au-dessus de ${D.tension_rank} et tendance courte négative. Souvent quelques jours avant un Risk-Off, mais ce n'est pas un signal.</div>`:""}
+    <p class="why small muted">${need}</p>`;
+  $("#comps").innerHTML=`<h2>Composantes</h2><div class="small muted" style="margin-bottom:6px">Niveau actuel, et position de chaque composante dans sa fourchette des ${D.L} dernières séances (100 = la plus tendue).</div>`+
+    D.comps.map(c=>{const r=c.rank??50, cc=r>=80?"var(--off)":r<=34?"var(--on)":"var(--hb)";
+      const lvl=c.unit==="%"?num(c.level,2)+" %":c.unit==="pt"?num(c.level,2)+" pt":num(c.level,c.level>1000?0:1);
+      return `<div class="row"><div style="flex:1"><div>${c.label}</div><div class="mini"><b style="width:${r}%;background:${cc}"></b></div></div><div style="text-align:right"><b>${lvl}</b><div class="small muted">${num(r,0)} / 100</div></div></div>`;}).join("")+
+    `<div class="small muted" style="margin-top:8px">Les actions comptent à l'envers : une baisse du S&amp;P 500 tend les conditions.</div>`;
+  const sg=[...D.signals].reverse();
+  $("#sigs").innerHTML=`<h2>Signaux</h2><div style="max-height:320px;overflow:auto"><table><tr><th>Date</th><th>Signal</th><th>S&amp;P 500</th><th>S&amp;P jusqu'au suivant</th></tr>
+    ${sg.map((x,k)=>{const nx=k>0?sg[k-1]:null, end=nx?nx.px:D.series.px[D.series.px.length-1], ch=end/x.px-1, on=x.s==="on";
+      return `<tr><td>${fdate(x.d)}</td><td style="color:${on?"var(--on)":"var(--off)"}">${on?"Risk-On":"Risk-Off"}</td><td>${Math.round(x.px).toLocaleString("fr-FR")}</td><td>${(ch>=0?"+":"")+pct(ch)}${nx?"":" (en cours)"}</td></tr>`;}).join("")}</table></div>`;
+  const s=D.stats;
+  $("#perf").innerHTML=`<h2>Historique</h2>
+    <div class="small muted" style="margin-bottom:6px">Investi en Risk-On, liquidités rémunérées en Risk-Off (position prise le lendemain du signal, 2 pb par changement, hors dividendes).</div>
+    <table><tr><th>Période</th><th>Système /an</th><th>Pire baisse</th><th>Indice /an</th><th>Pire baisse</th><th>Investi</th></tr>
+    ${s.map(x=>`<tr><td>${x.p}</td><td>${pct(x.cagr)}</td><td>${pct(x.mdd,0)}</td><td>${pct(x.bh_cagr)}</td><td>${pct(x.bh_mdd,0)}</td><td>${pct(x.inv,0)}</td></tr>`).join("")}</table>
+    <table style="margin-top:10px"><tr><th>S&amp;P 500 annualisé</th>${s.map(x=>`<th>${x.p}</th>`).join("")}</tr>
+    <tr><td style="color:var(--on)">en Risk-On</td>${s.map(x=>`<td>${pct(x.on,0)}</td>`).join("")}</tr>
+    <tr><td style="color:var(--off)">en Risk-Off</td>${s.map(x=>`<td>${pct(x.off,0)}</td>`).join("")}</tr></table>
+    <p class="why small muted">Le système réduit surtout les pires baisses. Il a bien fonctionné depuis 2016, et nettement depuis 2022, quand les taux et le dollar menaient le marché. Entre 2010 et 2016, il n'a rien apporté : le marché montait autant en Risk-Off qu'en Risk-On.</p>`;
+  $("#about").innerHTML=`<h2>Comment ça marche</h2><div class="why small">
+    <p>Un indice de conditions financières additionne, à poids égaux, cinq éléments ramenés à la même échelle : taux 2 ans, taux 10 ans, écart de crédit des entreprises notées Baa, S&amp;P 500 (compté à l'envers) et dollar. Plus il est haut, plus il est cher et difficile de se financer.</p>
+    <p>On le situe ensuite dans sa fourchette des ${D.L} dernières séances (rang 0 à 100). Passage en <b style="color:var(--off)">Risk-Off</b> : rang au-dessus de ${D.H} et tendance du S&amp;P 500 négative (pente sur 5 jours de sa moyenne exponentielle 20 jours). Retour en <b style="color:var(--on)">Risk-On</b> : rang sous ${D.B} et tendance positive. Entre les deux, l'état ne change pas.</p>
+    <p><b style="color:var(--tn)">Tension en hausse</b> (repère seul, ne change pas l'état) : en Risk-On, rang au-dessus de ${D.tension_rank} et pente sur 5 jours de la moyenne exponentielle 10 jours négative. Depuis 2008, 15 des 19 Risk-Off ont été précédés de ce repère, en médiane 12 séances avant ; 7 alertes n'ont pas été suivies d'un Risk-Off dans le mois.</p>
+    <p class="muted">Module séparé, indépendant du régime Vigie. Réglage non optimisé : les poids optimisés sur le passé ne tenaient pas sur les années suivantes.</p></div>`;
+  document.querySelectorAll("#range button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#range button").forEach(x=>x.classList.toggle("on",x===b));R=+b.dataset.r;draw();});
+  addEventListener("resize",draw); draw();
+}
+
+function draw(){
+  const cv=$("#cv"), S=D.series, n=S.d.length;
+  let i0=0; if(R){const t=new Date(S.d[n-1]); t.setFullYear(t.getFullYear()-R); const lim=t.toISOString().slice(0,10); i0=S.d.findIndex(x=>x>=lim);}
+  const W=cv.clientWidth, Hh=Math.round(Math.min(520,Math.max(320,W*0.55))), dpr=devicePixelRatio||1;
+  cv.style.height=Hh+"px"; cv.width=W*dpr; cv.height=Hh*dpr;
+  const g=cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,Hh);
+  const padL=8,padR=48,top=8,h1=Math.round((Hh-30)*0.72),gap=10,h2=Hh-30-h1-gap,y2=top+h1+gap;
+  const xs=i=>padL+(i-i0)/(n-1-i0)*(W-padL-padR);
+  let lo=Infinity,hi=-Infinity; for(let i=i0;i<n;i++){const v=S.px[i]; if(v==null)continue; lo=Math.min(lo,v); hi=Math.max(hi,v);}
+  const L0=Math.log(lo*0.98),L1=Math.log(hi*1.02), ys=v=>top+h1-(Math.log(v)-L0)/(L1-L0)*h1;
+  // grille prix
+  g.font="11px system-ui"; g.fillStyle="#626877"; g.strokeStyle="#262a33"; g.lineWidth=1;
+  const raw=(hi-lo)/5, mag=Math.pow(10,Math.floor(Math.log10(raw))), k=[1,2,5,10].map(m=>m*mag).find(s=>s>=raw);
+  for(let v=Math.ceil(lo/k)*k; v<=hi; v+=k){const y=ys(v); g.beginPath(); g.moveTo(padL,y); g.lineTo(W-padR,y); g.stroke(); g.fillText(Math.round(v).toLocaleString("fr-FR"),W-padR+4,y+4);}
+  // années
+  let lastY=null; for(let i=i0;i<n;i++){const y=S.d[i].slice(0,4); if(y!==lastY&&lastY!==null){const x=xs(i); g.strokeStyle="#1d2027"; g.beginPath(); g.moveTo(x,top); g.lineTo(x,Hh-20); g.stroke(); if(R!==0||(+y%2===0)){g.fillStyle="#626877"; g.fillText(y,x+3,Hh-6);}} lastY=y;}
+  // prix coloré par état
+  g.lineWidth=1.8;
+  for(let i=i0+1;i<n;i++){ if(S.px[i]==null||S.px[i-1]==null)continue; g.strokeStyle=S.st[i]?(S.tn[i]?"#f5a524":"#30a46c"):"#e5484d"; g.beginPath(); g.moveTo(xs(i-1),ys(S.px[i-1])); g.lineTo(xs(i),ys(S.px[i])); g.stroke(); }
+  // débuts de tension (repère orange)
+  g.fillStyle="#f5a524";
+  for(let i=Math.max(i0,1);i<n;i++){ if(S.tn[i]&&!S.tn[i-1]&&S.px[i]!=null){const x=xs(i),y=ys(S.px[i])-9; g.beginPath(); g.moveTo(x,y-4); g.lineTo(x+4,y); g.lineTo(x,y+4); g.lineTo(x-4,y); g.fill();} }
+  // flèches
+  for(const s of D.signals){ const i=S.d.indexOf(s.d); if(i<i0||i<0)continue; const x=xs(i), y=ys(S.px[i]), on=s.s==="on";
+    g.fillStyle=on?"#30a46c":"#e5484d"; g.beginPath();
+    if(on){g.moveTo(x,y+6); g.lineTo(x-5,y+15); g.lineTo(x+5,y+15);} else {g.moveTo(x,y-6); g.lineTo(x-5,y-15); g.lineTo(x+5,y-15);} g.fill(); }
+  // panneau rang
+  g.fillStyle="#ffffff06"; g.fillRect(padL,y2,W-padL-padR,h2);
+  const yr=v=>y2+h2-v/100*h2;
+  for(const [v,c] of [[D.H,"#e5484d88"],[D.B,"#30a46c88"]]){ g.strokeStyle=c; g.setLineDash([4,4]); g.beginPath(); g.moveTo(padL,yr(v)); g.lineTo(W-padR,yr(v)); g.stroke(); g.setLineDash([]); g.fillStyle="#626877"; g.fillText(v,W-padR+4,yr(v)+4);}
+  g.strokeStyle="#9aa1ae"; g.lineWidth=1.2; g.beginPath(); let pen=false;
+  for(let i=i0;i<n;i++){const v=S.rank[i]; if(v==null){pen=false;continue;} const x=xs(i),y=yr(v); pen?g.lineTo(x,y):g.moveTo(x,y); pen=true;} g.stroke();
+  // flèches visibles (pour l'aimantation de l'infobulle)
+  const arrows=D.signals.map(s=>{const i=S.d.indexOf(s.d); return i>=i0?{s,i,x:xs(i),y:ys(S.px[i])+(s.s==="on"?10:-10)}:null;}).filter(Boolean);
+  const tip=$("#tip");
+  cv.onpointermove=cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+    let a=null, best=1e9; for(const q of arrows){const dd=Math.hypot(q.x-x,(q.y-y)*0.5); if(dd<best){best=dd;a=q;}}
+    tip.style.display="block"; tip.style.left=Math.min(innerWidth-190,e.clientX+12)+"px"; tip.style.top=(e.clientY+12)+"px";
+    if(a&&best<=14){const on=a.s.s==="on";
+      tip.innerHTML=`<b style="color:${on?"#30a46c":"#e5484d"}">Signal ${on?"Risk-On":"Risk-Off"}</b><br>${fdate(a.s.d)}<br>S&amp;P 500 : ${Math.round(S.px[a.i]).toLocaleString("fr-FR")}<br>Rang : ${num(S.rank[a.i])}`; return;}
+    const i=Math.round(i0+(x-padL)/(W-padL-padR)*(n-1-i0)); if(i<i0||i>=n){tip.style.display="none";return;}
+    tip.innerHTML=`${fdate(S.d[i])}<br>S&amp;P 500 : ${Math.round(S.px[i]).toLocaleString("fr-FR")}<br>Rang : ${num(S.rank[i])}<br>État : <b style="color:${S.st[i]?"#30a46c":"#e5484d"}">${S.st[i]?"Risk-On":"Risk-Off"}</b>${S.tn[i]?'<br><b style="color:#f5a524">Tension en hausse</b>':""}`;};
+  cv.onpointerleave=()=>tip.style.display="none";
+}
+</script>
+</body>
+</html>
